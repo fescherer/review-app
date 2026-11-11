@@ -319,6 +319,10 @@ export function ReferencesPage({ resetSignal = 0 }: { resetSignal?: number }) {
             await refs.updateReference(current.id, update);
             await reload();
           }}
+          onSetFiles={async (files) => {
+            await refs.setReferenceFiles(current.id, files);
+            await reload();
+          }}
         />
       )}
 

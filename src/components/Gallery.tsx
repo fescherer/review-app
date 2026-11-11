@@ -26,7 +26,18 @@ const toPreviewFile = (f: MediaImage): PreviewFile => ({
  * folder"). Arrows, ←/→ keys and the thumbnail strip navigate (looping); with more than one file, a
  * slideshow advances every few seconds, paused while hovered or while a video plays. Starts on the cover.
  */
-export function Gallery({ images }: { images: MediaImage[] }) {
+interface Props {
+  images: MediaImage[];
+  /** Adds a "+" tile at the end of the thumbnail strip (the strip is then shown even with one file). */
+  onAdd?: () => void;
+  /** Disables the "+" tile, e.g. while files are being added. */
+  adding?: boolean;
+  /** Adds a ✕ on hover to the thumbnails of files `canRemove` accepts (all files when it's missing). */
+  onRemove?: (file: MediaImage) => void;
+  canRemove?: (file: MediaImage) => boolean;
+}
+
+export function Gallery({ images, onAdd, adding = false, onRemove, canRemove }: Props) {
   const toast = useToast();
   const sorted = [...images].sort((a, b) => a.position - b.position);
   const [current, setCurrent] = useState(() => coverOf(sorted)?.id ?? sorted[0]?.id);
@@ -52,6 +63,8 @@ export function Gallery({ images }: { images: MediaImage[] }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Arrows inside a text field (e.g. the References edit form) move the caret, not the gallery.
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]")) return;
       if (e.key === "ArrowRight") goManual(1);
       if (e.key === "ArrowLeft") goManual(-1);
     };
@@ -119,35 +132,59 @@ export function Gallery({ images }: { images: MediaImage[] }) {
         )}
       </div>
       <FileSizeBadge bytes={active.fileSize} className="self-end text-xs" />
-      {multiple && (
+      {(multiple || onAdd) && (
         <div ref={stripRef} className="flex gap-2 overflow-x-auto pb-1">
           {sorted.map((f) => (
-            <button
-              key={f.id}
-              data-media-id={f.id}
-              onClick={() => {
-                setCurrent(f.id);
-                setVideoPlaying(false);
-                setRestart((n) => n + 1);
-              }}
-              title={f.fileName ?? undefined}
-              className={`relative h-20 w-14 shrink-0 overflow-hidden rounded-md border-2 transition ${
-                f.id === active.id ? "border-accent-400" : "border-transparent opacity-60 hover:opacity-100"
-              }`}
-            >
-              {f.thumbnailPath ? (
-                <img src={imageSrc(f.thumbnailPath)} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-zinc-800 text-zinc-400">
-                  <FileTypeIcon type={f.fileType} size={20} />
-                  <span className="text-[9px] font-semibold">{extensionOf(f.fileName ?? f.path).toUpperCase() || "FILE"}</span>
-                </span>
+            <div key={f.id} className="group/thumb relative shrink-0">
+              <button
+                data-media-id={f.id}
+                onClick={() => {
+                  setCurrent(f.id);
+                  setVideoPlaying(false);
+                  setRestart((n) => n + 1);
+                }}
+                title={f.fileName ?? undefined}
+                className={`relative block h-20 w-14 overflow-hidden rounded-md border-2 transition ${
+                  f.id === active.id ? "border-accent-400" : "border-transparent opacity-60 hover:opacity-100"
+                }`}
+              >
+                {f.thumbnailPath ? (
+                  <img src={imageSrc(f.thumbnailPath)} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-zinc-800 text-zinc-400">
+                    <FileTypeIcon type={f.fileType} size={20} />
+                    <span className="text-[9px] font-semibold">{extensionOf(f.fileName ?? f.path).toUpperCase() || "FILE"}</span>
+                  </span>
+                )}
+                {f.fileType === "video" && f.thumbnailPath && (
+                  <span className="absolute bottom-0.5 right-0.5 rounded bg-black/75 px-1 text-[9px] text-white">▶</span>
+                )}
+              </button>
+              {onRemove && (canRemove?.(f) ?? true) && (
+                <button
+                  type="button"
+                  onClick={() => onRemove(f)}
+                  className="absolute right-1 top-1 hidden h-5 w-5 items-center justify-center rounded-full bg-black/75 text-[10px] text-white hover:bg-red-600 group-hover/thumb:flex"
+                  title="Remove file"
+                  aria-label="Remove file"
+                >
+                  ✕
+                </button>
               )}
-              {f.fileType === "video" && f.thumbnailPath && (
-                <span className="absolute bottom-0.5 right-0.5 rounded bg-black/75 px-1 text-[9px] text-white">▶</span>
-              )}
-            </button>
+            </div>
           ))}
+          {onAdd && (
+            <button
+              type="button"
+              onClick={onAdd}
+              disabled={adding}
+              title="Add files"
+              aria-label="Add files"
+              className="flex h-20 w-14 shrink-0 items-center justify-center rounded-md border-2 border-dashed border-zinc-700 text-2xl text-zinc-400 transition hover:border-accent-400 hover:text-accent-300 disabled:cursor-wait disabled:opacity-50"
+            >
+              {adding ? "…" : "+"}
+            </button>
+          )}
         </div>
       )}
     </div>

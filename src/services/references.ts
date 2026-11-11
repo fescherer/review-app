@@ -3,9 +3,9 @@ import { copyFile, readDir, readTextFile, stat } from "@tauri-apps/plugin-fs";
 import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
 import * as db from "../db/references";
 import { newId, nowIso } from "../lib/util";
-import type { FileType, ID, ImportProgress, ImportSource, Reference, ReferenceUpdate } from "../types";
+import type { FileType, ID, ImageSelection, ImportProgress, ImportSource, Reference, ReferenceUpdate } from "../types";
 import { baseName, ensureDir, joinAbs, joinRel, removePath, toAbs, writeBytes } from "./fileSystem";
-import { makeImageFileThumbnail, makeVideoThumbnail } from "./images";
+import { deleteUnusedImageFiles, makeImageFileThumbnail, makeVideoThumbnail, persistImages } from "./images";
 import { referenceUpdateSchema, validate } from "./validation";
 
 export const REFERENCES_DIR = "references";
@@ -153,6 +153,7 @@ export async function importReferences(
         thumbnailPath,
         textPreview: textContent?.slice(0, 1200) ?? null,
         tagIds: [...new Set(tagIds)],
+        files: [],
         createdAt: now,
         updatedAt: now,
       };
@@ -174,6 +175,9 @@ export async function importReferences(
 
 // ---------------------------------------------------------------- edit / delete / open
 
+/** Folder of a reference's extra files (the main file stays in references/). */
+const referenceFilesFolder = (id: ID) => joinRel(REFERENCES_DIR, id);
+
 export async function updateReference(id: ID, update: ReferenceUpdate): Promise<void> {
   const data = validate(referenceUpdateSchema, update);
   await getReference(id);
@@ -181,12 +185,26 @@ export async function updateReference(id: ID, update: ReferenceUpdate): Promise<
   await db.setReferenceTags(id, data.tagIds);
 }
 
-/** Deletes the record, the file and its thumbnail. */
+/**
+ * Saves the extra files of a reference (added / removed files), like the files of a review: same copy,
+ * thumbnail and cleanup logic. Removed files are deleted from disk.
+ */
+export async function setReferenceFiles(id: ID, selection: ImageSelection): Promise<void> {
+  const previous = await getReference(id);
+  const folder = referenceFilesFolder(id);
+  const files = selection.drafts.length ? await persistImages(folder, selection) : [];
+  await db.replaceReferenceFiles(id, files);
+  await deleteUnusedImageFiles(previous.files, files);
+  if (!files.length) await removePath(folder).catch(() => undefined);
+}
+
+/** Deletes the record, the file, its thumbnail and its extra files. */
 export async function deleteReference(id: ID): Promise<void> {
   const ref = await getReference(id);
   await db.deleteReference(id);
   await removePath(referencePath(ref)).catch(() => undefined);
   if (ref.thumbnailPath) await removePath(ref.thumbnailPath).catch(() => undefined);
+  await removePath(referenceFilesFolder(id)).catch(() => undefined);
 }
 
 export async function readReferenceText(ref: Reference): Promise<string> {

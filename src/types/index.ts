@@ -152,6 +152,8 @@ export interface Reference {
   /** First part of the text for text files (card preview). */
   textPreview: string | null;
   tagIds: ID[];
+  /** Extra files added to the reference (in references/<id>/); empty for references with only their main file. */
+  files: MediaImage[];
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
