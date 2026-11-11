@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { DEFAULT_IMAGES } from "../services/defaults";
 import {
+  draftFileSize,
   draftFileType,
   draftFromDefault,
   draftSrc,
@@ -14,6 +15,7 @@ import { extensionOf } from "../services/references";
 import { useFileDrop } from "../lib/fileDrop";
 import { errorMessage } from "../lib/util";
 import type { ImageDraft, ImageSelection } from "../types";
+import { FileSizeBadge } from "./FileSizeBadge";
 import { FileTypeIcon } from "./FileTypeIcon";
 import { useToast } from "./Toast";
 
@@ -171,6 +173,12 @@ export function ImagePicker({ value, onChange }: Props) {
                       <FileTypeIcon type={draftFileType(d)} size={12} />
                     </span>
                   )}
+                  <FileSizeBadge
+                    bytes={draftFileSize(d)}
+                    className={`pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-black/75 px-1.5 text-[10px] ${
+                      value.drafts.length > 1 ? "group-hover:hidden" : ""
+                    }`}
+                  />
                   {value.drafts.length > 1 && (
                     <div className="absolute inset-x-1.5 bottom-1.5 hidden items-center justify-between group-hover:flex">
                       <button

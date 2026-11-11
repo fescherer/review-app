@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { openUrl } from "../lib/openUrl";
 import { errorMessage } from "../lib/util";
-import { formatSize, openInDefaultApp, showInFolder } from "../services/references";
+import { openInDefaultApp, showInFolder } from "../services/references";
 import { ValidationError } from "../services/validation";
 import type { RefTag, Reference, ReferenceUpdate } from "../types";
+import { FileSizeBadge } from "./FileSizeBadge";
 import { FILE_TYPE_LABELS } from "./FileTypeIcon";
 import { Modal } from "./Modal";
 import { ReferencePreview } from "./ReferencePreview";
@@ -124,7 +125,7 @@ export function ReferenceDetail({ reference: r, allTags, onCreateTag, onSave, on
             <dt>Original file</dt>
             <dd className="truncate text-zinc-400" title={r.originalFileName}>{r.originalFileName}</dd>
             <dt>Type</dt>
-            <dd className="text-zinc-400">{FILE_TYPE_LABELS[r.fileType]} · {formatSize(r.fileSize)}</dd>
+            <dd className="text-zinc-400">{FILE_TYPE_LABELS[r.fileType]} · <FileSizeBadge bytes={r.fileSize} /></dd>
             <dt>Added</dt>
             <dd className="text-zinc-400">{new Date(r.createdAt).toLocaleString()}</dd>
             <dt>Stored as</dt>

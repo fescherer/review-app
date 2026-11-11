@@ -10,6 +10,9 @@ import { sourcesFromPaths } from "./references";
 
 export const THUMB_MAX_WIDTH = 400;
 
+/** Files at or above this size are flagged as large in previews (display only, never enforced). */
+export const MAX_RECOMMENDED_FILE_SIZE = 2 * 1024 * 1024;
+
 const MIME: Record<string, string> = {
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
@@ -57,6 +60,13 @@ export function isImageDraft(d: ImageDraft): boolean {
 /** File type of a draft, for icons. */
 export const draftFileType = (d: ImageDraft): FileType =>
   d.kind === "stored" || d.kind === "file" ? d.fileType : "image";
+
+/** Size of a draft in bytes; null when unknown (default covers, files saved before sizes were stored). */
+export function draftFileSize(d: ImageDraft): number | null {
+  if (d.kind === "new") return d.bytes.length;
+  if (d.kind === "default") return null;
+  return d.fileSize;
+}
 
 /** Image (or video thumbnail) to show for a draft; "" if the file has none. */
 export function draftSrc(d: ImageDraft): string {

@@ -4,6 +4,7 @@ import { baseName } from "../services/fileSystem";
 import { coverOf, imageSrc, openItemFile, showItemFileInFolder } from "../services/images";
 import { extensionOf } from "../services/references";
 import type { MediaImage } from "../types";
+import { FileSizeBadge } from "./FileSizeBadge";
 import { FileTypeIcon } from "./FileTypeIcon";
 import { FilePreview, type PreviewFile } from "./ReferencePreview";
 import { useToast } from "./Toast";
@@ -117,6 +118,7 @@ export function Gallery({ images }: { images: MediaImage[] }) {
           </>
         )}
       </div>
+      <FileSizeBadge bytes={active.fileSize} className="self-end text-xs" />
       {multiple && (
         <div ref={stripRef} className="flex gap-2 overflow-x-auto pb-1">
           {sorted.map((f) => (

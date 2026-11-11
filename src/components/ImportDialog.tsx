@@ -9,6 +9,7 @@ import {
   type ImportResult,
 } from "../services/references";
 import type { ImportProgress, ImportSource, RefTag } from "../types";
+import { FileSizeBadge } from "./FileSizeBadge";
 import { FileTypeIcon } from "./FileTypeIcon";
 import { Modal } from "./Modal";
 import { TagInput } from "./TagInput";
@@ -177,7 +178,7 @@ export function ImportDialog({ sources, allTags, onCreateTag, onImported, onClos
                     onChange={(e) => setRows((rs) => rs.map((r) => (r.key === row.key ? { ...r, title: e.target.value } : r)))}
                   />
                   <div className="truncate px-1 text-[11px] text-zinc-500" title={row.source.path}>
-                    {row.source.name} · {formatSize(row.source.size)}
+                    {row.source.name} · <FileSizeBadge bytes={row.source.size} />
                   </div>
                 </div>
                 <button
