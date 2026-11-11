@@ -4,6 +4,7 @@ import { FILE_TYPE_LABELS, FileTypeIcon } from "../components/FileTypeIcon";
 import { ImportDialog } from "../components/ImportDialog";
 import { ReferenceCard } from "../components/ReferenceCard";
 import { ReferenceDetail } from "../components/ReferenceDetail";
+import { TagChips } from "../components/TagChips";
 import { useToast } from "../components/Toast";
 import { useFileDrop } from "../lib/fileDrop";
 import { useDebounced } from "../lib/hooks";
@@ -166,12 +167,11 @@ export function ReferencesPage({ resetSignal = 0 }: { resetSignal?: number }) {
     }
   };
 
-  const toggleTag = (id: ID) => setSelectedTags((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-  const toggleType = (t: FileType) => setTypes((s) => (s.includes(t) ? s.filter((x) => x !== t) : [...s, t]));
   const filtered = !!text.trim() || types.length > 0 || selectedTags.length > 0;
+  const typeOptions = FILE_TYPES.map((t) => ({ id: t, name: FILE_TYPE_LABELS[t], icon: <FileTypeIcon type={t} size={12} /> }));
 
   return (
-    <div className="relative flex flex-col gap-4">
+    <div className="relative flex flex-col gap-5">
       {dropping && (
         <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-accent-600/15 backdrop-blur-[2px]">
           <div className="rounded-2xl border-2 border-dashed border-accent-400 bg-zinc-950/80 px-10 py-8 text-lg font-medium text-accent-300">
@@ -188,27 +188,33 @@ export function ReferencesPage({ resetSignal = 0 }: { resetSignal?: number }) {
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
-        <select
-          className="input w-auto"
-          value={sortBy}
-          onChange={(e) => {
-            const value = e.target.value as RefSortField;
-            if (value === "random") reshuffle();
-            else setSortBy(value);
-          }}
-          aria-label="Sort by"
-        >
-          {Object.entries(SORT_LABELS).map(([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ))}
-        </select>
-        {sortBy !== "random" && (
-          <button className="btn btn-ghost px-2.5" onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}>
-            {sortDir === "asc" ? "↑ Asc" : "↓ Desc"}
-          </button>
-        )}
+        <div className="flex items-center gap-1">
+          <select
+            className="input w-auto"
+            value={sortBy}
+            onChange={(e) => {
+              const value = e.target.value as RefSortField;
+              if (value === "random") reshuffle();
+              else setSortBy(value);
+            }}
+            aria-label="Sort by"
+          >
+            {Object.entries(SORT_LABELS).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+          {sortBy !== "random" && (
+            <button
+              className="btn btn-ghost px-2.5"
+              onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+              title={sortDir === "asc" ? "Ascending" : "Descending"}
+            >
+              {sortDir === "asc" ? "↑ Asc" : "↓ Desc"}
+            </button>
+          )}
+        </div>
         <button className="btn btn-secondary" onClick={reshuffle} disabled={all.length < 2} title="Show references in a new random order">
           ⤮ {sortBy === "random" ? "Shuffle again" : "Shuffle"}
         </button>
@@ -221,70 +227,51 @@ export function ReferencesPage({ resetSignal = 0 }: { resetSignal?: number }) {
         </button>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-900/50 p-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-xs font-medium uppercase tracking-wide text-zinc-500">Type</span>
-          {FILE_TYPES.map((t) => {
-            const on = types.includes(t);
-            const n = typeCounts.get(t) ?? 0;
-            return (
-              <button
-                key={t}
-                onClick={() => toggleType(t)}
-                className={`chip ${on ? "border-accent-500 bg-accent-500/20 text-accent-300" : "border-zinc-700 text-zinc-400 hover:border-zinc-500"} ${!on && n === 0 ? "opacity-40" : ""}`}
-              >
-                <FileTypeIcon type={t} size={12} /> {FILE_TYPE_LABELS[t]} <span className="text-zinc-500">{n}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-xs font-medium uppercase tracking-wide text-zinc-500">Tags</span>
-          <div className="mr-1 inline-flex overflow-hidden rounded-full border border-zinc-700 text-xs">
-            {(["and", "or"] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => setMode(m)}
-                title={m === "and" ? "Show references that have all selected tags" : "Show references that have any selected tag"}
-                className={`px-2.5 py-1 ${mode === m ? "bg-zinc-700 text-zinc-100" : "text-zinc-400 hover:text-zinc-200"}`}
-              >
-                {m === "and" ? "All tags" : "Any tag"}
-              </button>
-            ))}
+      {/* Same chip rows as the Reviews page; counts show how many references each choice would match. */}
+      <div className="-mt-1 flex flex-col gap-2">
+        <TagChips options={typeOptions} selected={types} onChange={(ids) => setTypes(ids as FileType[])} counts={typeCounts} />
+        {tags.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <TagChips options={tags} selected={selectedTags} onChange={setSelectedTags} counts={facetCounts} />
+            {/* "All tags" / "Any tag" only matters with two or more tags selected. */}
+            {selectedTags.length > 1 && (
+              <div className="inline-flex overflow-hidden rounded-full border border-zinc-700 text-xs">
+                {(["and", "or"] as const).map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => setMode(m)}
+                    title={m === "and" ? "Show references that have all selected tags" : "Show references that have any selected tag"}
+                    className={`px-2.5 py-1 ${mode === m ? "bg-zinc-700 text-zinc-100" : "text-zinc-400 hover:text-zinc-200"}`}
+                  >
+                    {m === "and" ? "All tags" : "Any tag"}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          {tags.length === 0 && <span className="text-xs text-zinc-500">No tags yet. Add some when importing or in a reference.</span>}
-          {tags.map((t) => {
-            const on = selectedTags.includes(t.id);
-            const n = facetCounts.get(t.id) ?? 0;
-            return (
-              <button
-                key={t.id}
-                onClick={() => toggleTag(t.id)}
-                className={`chip ${on ? "border-accent-500 bg-accent-500/20 text-accent-300" : "border-zinc-700 text-zinc-300 hover:border-zinc-500"} ${!on && n === 0 ? "opacity-35" : ""}`}
-              >
-                {t.name} <span className={on ? "text-accent-300/70" : "text-zinc-500"}>{n}</span>
-              </button>
-            );
-          })}
-          {filtered && (
-            <button
-              className="ml-1 text-xs text-zinc-500 hover:text-zinc-300"
-              onClick={() => {
-                setSelectedTags([]);
-                setTypes([]);
-                setText("");
-              }}
-            >
-              Clear all
-            </button>
-          )}
-        </div>
+        ) : (
+          <p className="text-xs text-zinc-500">No tags yet. Add some when importing or in a reference.</p>
+        )}
       </div>
 
       {loaded && (
-        <p className="-mb-1 text-xs text-zinc-500">
-          {results.length} of {all.length} reference{all.length === 1 ? "" : "s"}
+        <p className="-mt-2 text-xs text-zinc-500">
+          {filtered ? `${results.length} of ${all.length}` : all.length} reference{all.length === 1 ? "" : "s"}
+          {filtered && (
+            <>
+              {" · "}
+              <button
+                className="text-zinc-500 underline-offset-2 hover:text-zinc-300 hover:underline"
+                onClick={() => {
+                  setSelectedTags([]);
+                  setTypes([]);
+                  setText("");
+                }}
+              >
+                Clear filters
+              </button>
+            </>
+          )}
         </p>
       )}
 
