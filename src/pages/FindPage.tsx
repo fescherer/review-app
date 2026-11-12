@@ -112,7 +112,7 @@ function ListsOverview({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold">Lists</h1>
-          <p className="text-sm text-zinc-400">Pick a list. Items come up in a new random order every time.</p>
+          <p className="text-sm text-zinc-400">Pick a list. Newest items come first; shuffle for a random order.</p>
         </div>
         <form onSubmit={create} className="flex gap-2">
           <input className="input w-56" placeholder="New list name, e.g. Watchlist" value={name} onChange={(e) => setName(e.target.value)} />
@@ -158,6 +158,15 @@ function ListsOverview({
 
 // ---------------------------------------------------------------- a single list
 
+type ItemSortField = "random" | "addedDate" | "title" | "updatedAt";
+
+/** "random" isn't in the dropdown: the Shuffle button switches to it. */
+const ITEM_SORT_LABELS: Record<Exclude<ItemSortField, "random">, string> = {
+  addedDate: "Date added",
+  title: "Title",
+  updatedAt: "Last edited",
+};
+
 type Panel =
   | { kind: "new" }
   | { kind: "view"; id: string }
@@ -181,6 +190,8 @@ function ListView({
   const [order, setOrder] = useState<string[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
   const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState<ItemSortField>("addedDate");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [panel, setPanel] = useState<Panel>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -216,11 +227,26 @@ function ListView({
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return order
+    const list = order
       .map((id) => byId.get(id))
       .filter((i): i is ListItem => !!i)
       .filter((i) => !q || i.title.toLowerCase().includes(q) || i.description.toLowerCase().includes(q));
-  }, [order, byId, search]);
+    if (sortBy === "random") return list; // already in the random order
+    const dir = sortDir === "asc" ? 1 : -1;
+    const cmp: Record<Exclude<ItemSortField, "random">, (a: ListItem, b: ListItem) => number> = {
+      addedDate: (a, b) => a.addedDate.localeCompare(b.addedDate) || a.createdAt.localeCompare(b.createdAt),
+      title: (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" }),
+      updatedAt: (a, b) => a.updatedAt.localeCompare(b.updatedAt),
+    };
+    return list.sort((a, b) => cmp[sortBy](a, b) * dir || b.createdAt.localeCompare(a.createdAt));
+  }, [order, byId, search, sortBy, sortDir]);
+
+  const filtered = !!search.trim();
+  const clearFilters = () => setSearch("");
+  const reshuffle = () => {
+    setSortBy("random");
+    void reload(true);
+  };
 
   const current = panel && panel.kind !== "new" ? byId.get(panel.id) : undefined;
 
@@ -259,18 +285,70 @@ function ListView({
           Rename
         </button>
         <div className="flex-1" />
-        <input className="input w-60" type="search" placeholder="Search this list…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <button className="btn btn-secondary" onClick={() => reload(true)} title="Random order again">
-          ⤮ Shuffle again
-        </button>
         <button className="btn btn-primary" onClick={() => setPanel({ kind: "new" })}>
           + Add item
         </button>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          className="input max-w-sm flex-1"
+          type="search"
+          placeholder="Search titles and descriptions…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <div className="flex items-center gap-1">
+          <select
+            className="input w-auto"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as ItemSortField)}
+            aria-label="Sort by"
+          >
+            {/* Only shown (selected) after Shuffle; picking any real field leaves the random order. */}
+            {sortBy === "random" && (
+              <option value="random" hidden>
+                Shuffled
+              </option>
+            )}
+            {Object.entries(ITEM_SORT_LABELS).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+          {sortBy !== "random" && (
+            <button
+              className="btn btn-ghost px-2.5"
+              onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+              title={sortDir === "asc" ? "Ascending" : "Descending"}
+            >
+              {sortDir === "asc" ? "↑ Asc" : "↓ Desc"}
+            </button>
+          )}
+        </div>
+        <button className="btn btn-secondary" onClick={reshuffle} disabled={items.length < 2} title="Show items in a new random order">
+          ⤮ {sortBy === "random" ? "Shuffle again" : "Shuffle"}
+        </button>
+      </div>
+
+      {loaded && items.length > 0 && (
+        <p className="-mt-2 text-xs text-zinc-500">
+          {filtered ? `${visible.length} of ${items.length}` : items.length} item{items.length === 1 ? "" : "s"}
+          {filtered && (
+            <>
+              {" · "}
+              <button className="text-zinc-500 underline-offset-2 hover:text-zinc-300 hover:underline" onClick={clearFilters}>
+                Clear search
+              </button>
+            </>
+          )}
+        </p>
+      )}
+
       {loaded && visible.length === 0 ? (
         <div className="py-24 text-center text-zinc-500">
-          {search ? (
+          {items.length > 0 ? (
             <p>Nothing matches “{search}”.</p>
           ) : (
             <>

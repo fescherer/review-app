@@ -1,4 +1,4 @@
-import { exists, mkdir, readDir, remove, rename, writeFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { exists, mkdir, readDir, readTextFile, remove, rename, writeFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { sep } from "@tauri-apps/api/path";
 
 // All paths handled by the app are relative to the data folder root and use "/".
@@ -56,6 +56,10 @@ export async function removePath(rel: string): Promise<void> {
 
 export async function writeBytes(rel: string, bytes: Uint8Array): Promise<void> {
   await writeFile(toAbs(rel), bytes);
+}
+
+export function readText(rel: string): Promise<string> {
+  return readTextFile(toAbs(rel));
 }
 
 export async function writeText(rel: string, text: string): Promise<void> {

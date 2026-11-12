@@ -23,6 +23,12 @@ const imageSelectionSchema = z
     "The cover must be an image: add an image (or pick a default cover) and click it to make it the cover.",
   );
 
+/** Lists don't need any image or file; the cover is picked automatically when there is one. */
+const optionalImageSelectionSchema = z.object({
+  drafts: z.array(z.any()),
+  coverKey: z.string(),
+});
+
 export const reviewInputSchema = z.object({
   tagId: z.string().min(1, "Pick a tag."),
   title: z.string().trim().min(1, "Title is required.").max(300, "Title is too long."),
@@ -37,7 +43,7 @@ export const listItemInputSchema = z.object({
   title: z.string().trim().min(1, "Title is required.").max(300, "Title is too long."),
   addedDate: isoDate,
   description: z.string().max(50_000),
-  images: imageSelectionSchema,
+  images: optionalImageSelectionSchema,
 });
 
 export const referenceUpdateSchema = z.object({
