@@ -360,7 +360,7 @@ function ListView({
       ) : (
         <div className="card-grid">
           {visible.map((i) => (
-            <MediaCard key={i.id} title={i.title} images={i.images} onClick={() => setPanel({ kind: "view", id: i.id })} />
+            <MediaCard key={i.id} title={i.title} images={i.images} description={i.description} onClick={() => setPanel({ kind: "view", id: i.id })} />
           ))}
         </div>
       )}
