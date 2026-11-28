@@ -3,9 +3,10 @@ import { useImageSelection } from "../lib/hooks";
 import { errorMessage, today } from "../lib/util";
 import { selectionFromImages } from "../services/images";
 import { ValidationError } from "../services/validation";
-import type { ListItem, ListItemInput, MediaList } from "../types";
+import type { ListItem, ListItemInput, MediaList, RefTag } from "../types";
 import { ImagePicker } from "./ImagePicker";
 import { Modal } from "./Modal";
+import { TagInput } from "./TagInput";
 import { useToast } from "./Toast";
 
 interface Props {
@@ -13,16 +14,19 @@ interface Props {
   lists: MediaList[];
   listId: string;
   item?: ListItem;
+  allTags: RefTag[];
+  onCreateTag: (name: string) => Promise<RefTag>;
   onSubmit: (input: ListItemInput) => Promise<void>;
   onClose: () => void;
 }
 
-export function ListItemForm({ heading, lists, listId: initialListId, item, onSubmit, onClose }: Props) {
+export function ListItemForm({ heading, lists, listId: initialListId, item, allTags, onCreateTag, onSubmit, onClose }: Props) {
   const toast = useToast();
   const [title, setTitle] = useState(item?.title ?? "");
   const [listId, setListId] = useState(item?.listId ?? initialListId);
   const [addedDate, setAddedDate] = useState(item?.addedDate ?? today());
   const [description, setDescription] = useState(item?.description ?? "");
+  const [tagIds, setTagIds] = useState(item?.tagIds ?? []);
   const [images, setImages] = useImageSelection(() =>
     item ? selectionFromImages(item.images) : { drafts: [], coverKey: "" },
   );
@@ -34,7 +38,7 @@ export function ListItemForm({ heading, lists, listId: initialListId, item, onSu
     setError(null);
     setSaving(true);
     try {
-      await onSubmit({ title, listId, addedDate, description, images });
+      await onSubmit({ title, listId, addedDate, description, tagIds, images });
     } catch (err) {
       if (err instanceof ValidationError) setError(err.message);
       else toast(`Could not save: ${errorMessage(err)}`, "error");
@@ -94,6 +98,10 @@ export function ListItemForm({ heading, lists, listId: initialListId, item, onSu
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
+        </div>
+        <div>
+          <span className="label">Tags</span>
+          <TagInput allTags={allTags} value={tagIds} onChange={setTagIds} onCreate={onCreateTag} />
         </div>
         <div>
           <span className="label">Images</span>

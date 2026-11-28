@@ -32,10 +32,15 @@ export async function mergeRefTags(fromId: ID, intoId: ID): Promise<void> {
     `INSERT OR IGNORE INTO ref_tag_links (ref_id, tag_id) SELECT ref_id, $2 FROM ref_tag_links WHERE tag_id = $1`,
     [fromId, intoId],
   );
+  await execute(
+    `INSERT OR IGNORE INTO list_item_tag_links (item_id, tag_id) SELECT item_id, $2 FROM list_item_tag_links WHERE tag_id = $1`,
+    [fromId, intoId],
+  );
   await deleteRefTag(fromId);
 }
 
 export async function deleteRefTag(id: ID): Promise<void> {
   await execute("DELETE FROM ref_tag_links WHERE tag_id = $1", [id]);
+  await execute("DELETE FROM list_item_tag_links WHERE tag_id = $1", [id]);
   await execute("DELETE FROM ref_tags WHERE id = $1", [id]);
 }

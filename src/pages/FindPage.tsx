@@ -10,8 +10,9 @@ import { errorMessage, shuffle } from "../lib/util";
 import { coverOf, imageSrc, selectionFromImages } from "../services/images";
 import * as listItems from "../services/listItems";
 import * as lists from "../services/lists";
+import { createRefTag, listRefTags } from "../services/refTags";
 import { listTags } from "../services/tags";
-import type { ListItem, MediaList, Tag } from "../types";
+import type { ListItem, MediaList, RefTag, Tag } from "../types";
 
 /** `resetSignal` changes when the Lists tab is clicked again: back to the lists home (like "← Lists"). */
 export function FindPage({ resetSignal = 0 }: { resetSignal?: number }) {
@@ -189,6 +190,7 @@ function ListView({
   const [items, setItems] = useState<ListItem[]>([]);
   const [order, setOrder] = useState<string[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
+  const [itemTags, setItemTags] = useState<RefTag[]>([]);
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<ItemSortField>("addedDate");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
@@ -199,9 +201,10 @@ function ListView({
   const reload = useCallback(
     async (reshuffle = false) => {
       try {
-        const [fresh, t] = await Promise.all([listItems.itemsOfList(list.id), listTags()]);
+        const [fresh, t, it] = await Promise.all([listItems.itemsOfList(list.id), listTags(), listRefTags()]);
         setItems(fresh);
         setTags(t);
+        setItemTags(it);
         setOrder((prev) => {
           if (reshuffle) return shuffle(fresh.map((i) => i.id));
           const ids = new Set(fresh.map((i) => i.id));
@@ -225,12 +228,20 @@ function ListView({
   }, [reload]);
 
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const tagName = useMemo(() => new Map(itemTags.map((t) => [t.id, t.name.toLowerCase()])), [itemTags]);
+  const tagsById = useMemo(() => new Map(itemTags.map((t) => [t.id, t])), [itemTags]);
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = order
       .map((id) => byId.get(id))
       .filter((i): i is ListItem => !!i)
-      .filter((i) => !q || i.title.toLowerCase().includes(q) || i.description.toLowerCase().includes(q));
+      .filter(
+        (i) =>
+          !q ||
+          i.title.toLowerCase().includes(q) ||
+          i.description.toLowerCase().includes(q) ||
+          i.tagIds.some((id) => tagName.get(id)?.includes(q)),
+      );
     if (sortBy === "random") return list; // already in the random order
     const dir = sortDir === "asc" ? 1 : -1;
     const cmp: Record<Exclude<ItemSortField, "random">, (a: ListItem, b: ListItem) => number> = {
@@ -239,7 +250,7 @@ function ListView({
       updatedAt: (a, b) => a.updatedAt.localeCompare(b.updatedAt),
     };
     return list.sort((a, b) => cmp[sortBy](a, b) * dir || b.createdAt.localeCompare(a.createdAt));
-  }, [order, byId, search, sortBy, sortDir]);
+  }, [order, byId, tagName, search, sortBy, sortDir]);
 
   const filtered = !!search.trim();
   const clearFilters = () => setSearch("");
@@ -249,6 +260,13 @@ function ListView({
   };
 
   const current = panel && panel.kind !== "new" ? byId.get(panel.id) : undefined;
+
+  /** Creates (or finds) a tag and adds it to the suggestions right away. */
+  const createItemTag = async (name: string) => {
+    const tag = await createRefTag(name);
+    setItemTags((prev) => (prev.some((t) => t.id === tag.id) ? prev : [...prev, tag]));
+    return tag;
+  };
 
   const removeItem = async (item: ListItem) => {
     const ok = await ask(`Delete "${item.title}" from ${list.name}?\n\nIts image folder will be permanently deleted.`, {
@@ -294,7 +312,7 @@ function ListView({
         <input
           className="input max-w-sm flex-1"
           type="search"
-          placeholder="Search titles and descriptions…"
+          placeholder="Search titles, descriptions and tags…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -360,7 +378,20 @@ function ListView({
       ) : (
         <div className="card-grid">
           {visible.map((i) => (
-            <MediaCard key={i.id} title={i.title} images={i.images} description={i.description} onClick={() => setPanel({ kind: "view", id: i.id })} />
+            <MediaCard key={i.id} title={i.title} images={i.images} description={i.description} onClick={() => setPanel({ kind: "view", id: i.id })}>
+              {i.tagIds.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {i.tagIds.map((id) => {
+                    const tag = tagsById.get(id);
+                    return tag ? (
+                      <span key={id} className="chip border-zinc-700 py-0 text-[11px] text-zinc-400">
+                        {tag.name}
+                      </span>
+                    ) : null;
+                  })}
+                </div>
+              )}
+            </MediaCard>
           ))}
         </div>
       )}
@@ -383,6 +414,7 @@ function ListView({
         <ListItemDetail
           item={current}
           listName={list.name}
+          allTags={itemTags}
           onClose={() => setPanel(null)}
           onEdit={() => setPanel({ kind: "edit", id: current.id })}
           onDelete={() => removeItem(current)}
@@ -395,6 +427,8 @@ function ListView({
           heading={`Add to ${list.name}`}
           lists={allLists}
           listId={list.id}
+          allTags={itemTags}
+          onCreateTag={createItemTag}
           onClose={() => setPanel(null)}
           onSubmit={async (input) => {
             await listItems.createListItem(input);
@@ -412,6 +446,8 @@ function ListView({
           lists={allLists}
           listId={list.id}
           item={current}
+          allTags={itemTags}
+          onCreateTag={createItemTag}
           onClose={() => setPanel({ kind: "view", id: current.id })}
           onSubmit={async (input) => {
             await listItems.updateListItem(current.id, input);

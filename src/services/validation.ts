@@ -43,6 +43,7 @@ export const listItemInputSchema = z.object({
   title: z.string().trim().min(1, "Title is required.").max(300, "Title is too long."),
   addedDate: isoDate,
   description: z.string().max(50_000),
+  tagIds: z.array(z.string()),
   images: optionalImageSelectionSchema,
 });
 

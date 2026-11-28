@@ -1,5 +1,5 @@
 import { formatDate } from "../lib/util";
-import type { ListItem } from "../types";
+import type { ListItem, RefTag } from "../types";
 import { Gallery } from "./Gallery";
 import { Markdown } from "./Markdown";
 import { Modal } from "./Modal";
@@ -7,13 +7,14 @@ import { Modal } from "./Modal";
 interface Props {
   item: ListItem;
   listName?: string;
+  allTags: RefTag[];
   onEdit: () => void;
   onDelete: () => void;
   onMarkDone: () => void;
   onClose: () => void;
 }
 
-export function ListItemDetail({ item, listName, onEdit, onDelete, onMarkDone, onClose }: Props) {
+export function ListItemDetail({ item, listName, allTags, onEdit, onDelete, onMarkDone, onClose }: Props) {
   const hasMedia = item.images.length > 0;
   return (
     <Modal
@@ -51,6 +52,13 @@ export function ListItemDetail({ item, listName, onEdit, onDelete, onMarkDone, o
           <div className="flex flex-wrap items-center gap-3 text-sm text-zinc-400">
             {listName && <span className="chip border-accent-500/50 bg-accent-500/15 text-accent-300">{listName}</span>}
             <span>Added {formatDate(item.addedDate)}</span>
+            {allTags
+              .filter((t) => item.tagIds.includes(t.id))
+              .map((t) => (
+                <span key={t.id} className="chip border-zinc-700 text-zinc-300">
+                  {t.name}
+                </span>
+              ))}
           </div>
           {/* List and date stay visible; only the description scrolls. */}
           <div className="border-t border-zinc-800 pt-4 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-2">

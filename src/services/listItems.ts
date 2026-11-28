@@ -28,6 +28,7 @@ export async function createListItem(input: ListItemInput): Promise<ListItem> {
   const item: ListItem = { id, ...data, images, createdAt: now, updatedAt: now };
   await db.insertListItem(item);
   await imagesDb.replaceImages("list_item", id, images);
+  await db.setListItemTags(id, item.tagIds);
   return item;
 }
 
@@ -40,6 +41,7 @@ export async function updateListItem(id: ID, input: ListItemInput): Promise<List
   const updated: ListItem = { ...previous, ...data, images, updatedAt: nowIso() };
   await db.updateListItem(updated);
   await imagesDb.replaceImages("list_item", id, images);
+  await db.setListItemTags(id, updated.tagIds);
   await deleteUnusedImageFiles(previous.images, images);
   if (oldFolder !== folder) await removePath(oldFolder).catch(() => undefined);
   return updated;

@@ -90,6 +90,7 @@ Tips:
 - **Lists**: watchlists, reading lists and the like. Items appear in a new random order (Fisher–Yates) every time
   you open a list, and **Shuffle again** reshuffles them. **Mark as done** opens a pre-filled review form. Saving it
   moves the images into the review's folder and removes the item from the list.
+  Items can have tags (the same tags as References, managed in Settings); the search box also matches tag names.
 - **References**: a flat library of any files (images, videos, text, PDFs, ...) organized by free-form tags
   instead of folders. Add files with the picker, drag & drop (files or whole folders) or **Import folder**. Files
   are copied by the OS (not loaded into memory), with a progress bar for big imports. Before importing you can

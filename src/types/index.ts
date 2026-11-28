@@ -61,6 +61,8 @@ export interface ListItem {
   title: string;
   addedDate: DateString;
   description: string;
+  /** Reference tags (ref_tags) on this item. */
+  tagIds: ID[];
   images: MediaImage[];
   createdAt: Timestamp;
   updatedAt: Timestamp;
@@ -106,6 +108,7 @@ export interface ListItemInput {
   title: string;
   addedDate: DateString;
   description: string;
+  tagIds: ID[];
   images: ImageSelection;
 }
 
